@@ -2,7 +2,9 @@
 
 A Final Year Project (FYP) at Asia Pacific University of Technology & Innovation (APU), Malaysia.
 
-> **Project status:** investigation stage, with an **initial implementation** of the extension, server, research pipeline and automated tests. It is tested only with synthetic development models and benign files, in headless Chromium on Linux. No model has been trained on EMBER2024, and **no experimental result is claimed**. There is also an exploratory **feasibility kit** ([`feasibility/`](feasibility/)). The kit's cloud measurements ([`docs/feasibility-audit.md`](docs/feasibility-audit.md)) are feasibility evidence, not project results, and none was taken on the development laptop. Status must be updated only when code and reproducible evidence exist.
+> **Project status (10 December 2026):** the investigation stage (FYP Part 1) is complete. The Investigation Report was submitted on Moodle on 9 December 2026, after three supervision meetings (5 November, 2 December and 8 December 2026). On 8 December 2026 the supervisor approved the design decisions listed in Section 10. The implementation stage (FYP Part 2) begins with the Chrome download test (E5) and the EMBER2024 data audit (E1).
+>
+> The repository also contains an **initial implementation** of the extension, server, research pipeline and automated tests. It is tested only with synthetic development models and benign files, in headless Chromium on Linux. It was written before Objective 4 was reduced ([ADR 0005](docs/decisions/0005-reduced-objective-4.md)), so the evaluation code in `ml/` still contains options that are no longer part of the design. No model has been trained on EMBER2024, and **no experimental result is claimed**. The exploratory **feasibility kit** ([`feasibility/`](feasibility/)) and its cloud measurements ([`docs/feasibility-audit.md`](docs/feasibility-audit.md)) are feasibility evidence, not project results, and none was taken on the development laptop. Status must be updated only when code and reproducible evidence exist.
 
 ## 1. Project overview
 
@@ -12,9 +14,9 @@ The proposed workflow:
 
 1. The user selects a PE file (`.exe` or `.dll`) in a Chrome Manifest V3 extension page.
 2. The extension validates the PE structure, computes the file's SHA-256 digest and extracts static features in JavaScript.
-3. A compact LightGBM model produces an uncalibrated predicted probability *s*.
-4. If *s* lies outside an escalation band defined by two thresholds, the verdict is returned locally.
-5. If *s* lies inside the band, the user is asked whether that file may be sent to the server.
+3. A compact LightGBM model produces a raw score *z*.
+4. If *z* lies outside an escalation band defined by two thresholds, the verdict is returned locally.
+5. If *z* lies inside the band, the user is asked whether that file may be sent to the server.
 6. With consent, the FastAPI server classifies the file with a full-feature LightGBM model and returns a verdict, model version, SHAP attributions and the digest of the bytes it analysed.
 7. If the user declines, or any step fails, the file is reported as **UNSCANNED** and is never presented as safe.
 
@@ -30,16 +32,16 @@ To design and evaluate a local-first browser-based prototype that detects malici
 
 | ID | Objective | Completion criterion |
 |---|---|---|
-| O1 | Implement a JavaScript extractor for the EMBER2024 feature set and determine, for each of its twelve feature groups, whether it reproduces the reference Python extractor (thrember) on a documented corpus of benign and systematically malformed PE files, under agreement rules fixed before testing. | Every feature group classed as pass or fail, with mismatches documented. |
-| O2 | Train, on chronological EMBER2024 splits, a full-feature server classifier and a compact local classifier restricted to the feature groups that pass O1, and measure their recall and false-positive rate, the local model's size and its browser inference latency. | Recall and realised false-positive rate reported for both models on the test weeks; size and latency measured. |
-| O3 | Implement a Chrome MV3 extension and a FastAPI service with local classification, threshold-based escalation, explicit per-file consent and server-side SHAP explanations, and verify by failure-injection testing that every defined failure state produces UNSCANNED. | Every defined failure state ends in UNSCANNED; no upload occurs without consent. |
-| O4 | Evaluate, on the held-out EMBER2024 test weeks, recall and realised false-positive rate as a function of upload rate for confidence-based routing against Always Local, Always Server, repeated random routing that escalates the same number of files, and Oracle Routing (non-deployable upper bound), and measure end-to-end and server round-trip latency in the prototype. | Curves and comparisons reported for all strategies, latency measured, and SQ2 answered positively or negatively. |
+| O1 | To build a feature extractor that runs in the browser and test which EMBER2024 feature groups give exactly the same values as the official Python extractor (thrember), using benign and deliberately damaged Windows programs. | Every feature group classed as pass or fail under pre-declared rules, with mismatches documented. |
+| O2 | To train two models on EMBER2024 data in date order, a full model for the server and a smaller model for the browser, and to measure their malware detection rate, false-alarm rate, size and speed. | Recall and realised false-positive rate reported for both models on the test weeks; local model size and browser inference latency measured. |
+| O3 | To build a Chrome extension and a server prototype that check files locally, ask the user before sending an uncertain file to the server, show a simple explanation of the result, and report "not scanned" if a check fails, and to measure its response time. | Every defined failure state ends in UNSCANNED; no upload occurs without consent; latency components measured. |
+| O4 | To compare, on the EMBER2024 test data, how much malware is detected when 10%, 20% or 30% of files are sent to the server, choosing the least-certain files compared with random files, with local-only and server-only checking as reference points. | Recall and realised false-positive rate reported for the four strategies at the three upload rates, and the comparison with random routing decided by the rule in Section 7, positively or negatively. |
 
-Quantities such as model size, latency and upload rate are measured and reported, not promised as targets.
+The smaller browser model of O2 uses only the feature groups that pass O1. Detection rates are measured as malware recall at the fixed false-positive operating point (Section 7). The explanation in O3 is the SHAP attribution returned by the server, and "not scanned" is the UNSCANNED outcome. Model size, latency and upload rate are measured and reported, not set as targets.
 
 ### Mapping to the approved proposal
 
-The approved proposal has five objectives; the APU Investigation Report guidelines allow at most four. The restructuring below was approved by the supervisor.
+The approved proposal has five objectives; the APU Investigation Report guidelines allow at most four. The supervisor reviewed the four objectives on 2 December 2026. She found Objectives 1 to 3 feasible and advised that Objective 4 be toned down to reduce the execution risk for a single undergraduate project. Objective 4 was therefore limited to three fixed upload rates and four strategies, and the latency measurement was moved to Objective 3 ([ADR 0005](docs/decisions/0005-reduced-objective-4.md)).
 
 | Approved proposal objective | Addressed by |
 |---|---|
@@ -47,22 +49,21 @@ The approved proposal has five objectives; the APU Investigation Report guidelin
 | 2. Lightweight local model using browser-computable static features | O1, O2 |
 | 3. Confidence-based routing between local and server classification | O3 (implementation), O4 (evaluation) |
 | 4. Server-side analysis component with SHAP explanations | O2 (server model), O3 (FastAPI and SHAP) |
-| 5. Evaluation of detection, false-positive rate, upload reduction, latency, temporal robustness and routing effectiveness | O2, O4 |
+| 5. Evaluation of detection, false-positive rate, upload reduction, latency, temporal robustness and routing effectiveness | O2 and O4 (week-by-week evaluation and routing baselines), O3 (latency in the prototype) |
 
 ## 5. Research questions
 
 **Main question:** At a fixed false-positive rate, how does malware recall vary with the proportion of files uploaded when a browser-compatible local PE classifier escalates its least-confident predictions to a server classifier, and does confidence-based escalation achieve higher recall than random escalation at the same upload rate?
 
 - **SQ1 (O1):** Which EMBER2024 feature groups can be reproduced from raw PE bytes in browser JavaScript with exact agreement with the reference Python extractor?
-- **SQ2 (O4):** What is the smallest upload rate at which the recall of confidence-based routing falls within a margin δ of Always-Server recall, where δ is the week-to-week standard deviation of Always-Server recall on the validation weeks?
 
-The question remains answerable whatever the outcome: if no upload rate below 100% meets the margin, that is a finding, and the curves and the random-escalation comparison are still reported.
+The question can be answered whatever the outcome. If confidence-based escalation is no better than random escalation at the three upload rates of O4, that is a finding, and the recall of every strategy is still reported. "A fixed false-positive rate" means a fixed operating point: the decision threshold is chosen on the calibration weeks so that the false-positive rate on those weeks does not exceed 1% (0.1% as a secondary point). The thresholds then stay fixed, so the false-positive rate on the test weeks is measured and reported with its confidence interval, and it may be above or below 1%.
 
 ## 6. Scope
 
-**Included:** static analysis of Windows PE files; feature-parity testing on benign and deliberately malformed files; server and local LightGBM models on EMBER2024; routing evaluation including an offline oracle upper bound; user-selected file analysis in a Chrome extension; per-file consent before upload; UNSCANNED on any failure; server-side SHAP attributions; technical experiments and document analysis.
+**Included:** static analysis of Windows PE files; feature-parity testing on benign and deliberately malformed files; server and local LightGBM models on EMBER2024; routing evaluation against Always Local, Always Server and matched random routing at three upload rates; user-selected file analysis in a Chrome extension; per-file consent before upload; UNSCANNED on any failure; server-side SHAP attributions; technical experiments, document analysis and an anonymous online survey run under the approved ethics application (approved on 2 December 2026). Survey data are not kept in this repository.
 
-**Excluded:** executing or detonating files; handling live malware binaries; dynamic or behavioural sandboxing; URL, archive and non-PE formats; automatic uploads; claims of zero-day or guaranteed detection; a claim of pre-release quarantine unless the feasibility test demonstrates it; explanations computed in the browser; surveys, interviews or other research with human participants.
+**Excluded:** executing or detonating files; handling live malware binaries; dynamic or behavioural sandboxing; URL, archive and non-PE formats; automatic uploads; claims of zero-day or guaranteed detection; a claim of pre-release quarantine unless the feasibility test demonstrates it; explanations computed in the browser; model variants beyond the server and local models; interviews, observation or other research with human participants beyond the survey.
 
 **Workflow boundary (supervisor-approved):** the deliverable workflow analyses a file that the user selects after it has been downloaded. Interception of downloads before release is investigated as a feasibility question and adopted only if demonstrated. The Chrome downloads API provides no method that returns a downloaded file's contents.
 
@@ -71,11 +72,12 @@ The question remains answerable whatever the outcome: if no upload rate below 10
 Full detail is in [`docs/testing-plan.md`](docs/testing-plan.md).
 
 - **Dataset:** EMBER2024 PE subsets (Win32, Win64, .NET): 2,340,000 training and 540,000 test records, 2,568 features in 12 groups. EMBER2024 provides feature records and labels, not binaries. The PE zips total about 23.1 GB.
-- **Training size:** the development laptop has 8 GB RAM, and full-data training is unlikely to fit (estimate). The training size will be measured on the laptop, not assumed. The proposed approach ([ADR 0004](docs/decisions/0004-training-size-and-memory.md)) awaits supervisor approval. Validation, calibration and test weeks stay complete.
+- **Training size:** the development laptop has 8 GB RAM, and whether all training weeks fit is open until it is measured on real data (E4). The supervisor approved this order on 8 December 2026: the complete 40-week training partition on the laptop; otherwise an approved higher-memory computer; otherwise a documented sample stratified by week and class ([ADR 0004](docs/decisions/0004-training-size-and-memory.md)). Validation, calibration and test weeks stay complete.
 - **Proposed split** (weeks numbered from 1; official weeks are 0–63): training 1–40, validation 41–46, calibration 47–52, test 53–64. Used only if a planned data audit confirms the per-week counts. The official `train_model` function's random 10% validation split is not used.
 - **Operating points:** 1% false-positive rate (primary) and 0.1% (secondary). Thresholds are fixed on calibration weeks; the realised test false-positive rate is reported with Wilson intervals.
-- **Strategies:** Always Local, Always Server, Confidence Routing, Random Routing (same number of escalated files, same test population, repeated with recorded seeds), Oracle Routing (non-deployable upper bound).
-- **Superiority criterion (supervisor-approved):** Confidence Routing is better than Random Routing at an upload count only if its recall is higher, its realised false-positive rate is no higher, and a 95% week-level block-bootstrap interval for the recall difference lies above zero.
+- **Upload rates:** 10%, 20% and 30%. Each escalation band is fitted on the calibration weeks to contain that share of files; the upload rate reached on the test weeks is reported beside each target.
+- **Strategies:** Always Local, Always Server, Confidence Routing, and Random Routing (the same number of escalated files as Confidence Routing, from the same test population, repeated 1,000 times at each upload rate with recorded seeds).
+- **Decision rule:** at a given upload rate, Confidence Routing is considered better than Random Routing only if its recall is above the 97.5th percentile of the Random Routing repetitions and its realised false-positive rate is no higher than their mean ([ADR 0005](docs/decisions/0005-reduced-objective-4.md)). Recall and false-positive rate are also reported for every strategy in every test week.
 
 ## 8. Technology
 
@@ -102,17 +104,26 @@ Full detail is in [`docs/testing-plan.md`](docs/testing-plan.md).
 - `feasibility/` — exploratory feasibility kit (AI-assisted, not the deliverable) with Windows instructions in `RUN_ON_LAPTOP.md`.
 - `docs/feasibility-audit.md` — feasibility findings, each labelled with its evidence class.
 
-## 10. Open decisions
+## 10. Decisions
 
-- Assumed malware-prevalence values for an upload-rate sensitivity analysis (not yet decided).
-- The tolerance for choosing the number of random-routing repetitions (fixed before the stability test).
-- Consent as a formal core requirement, Chapter 3 without human participants, and the ethics-form declaration (supervisor confirmation pending).
-- Training on a measured, week-stratified subset of weeks 1–40, or training the server model on other hardware ([ADR 0004](docs/decisions/0004-training-size-and-memory.md); supervisor approval pending).
-- Local feature set: limited to groups that pass parity. The exploratory prototype gives 768 features at present, with byteentropy failing.
-- Truncated files whose headers parse: accept them, as thrember does, or report UNSCANNED (test PE-03).
-- Files the JS parser rejects but the server could analyse: UNSCANNED only, or UNSCANNED with an offer to upload.
-- Early stopping: fixed rounds with batch-scored validation, or an in-training validation Dataset (more memory).
-- Upload size limit: 50 MB was used in the feasibility benchmark, but the final limit is not yet confirmed.
+**Approved by the supervisor on 8 December 2026** ([ADR 0004](docs/decisions/0004-training-size-and-memory.md), [ADR 0006](docs/decisions/0006-decisions-approved-8-december-2026.md)):
+
+- Training size: the complete 40-week training partition on the laptop; otherwise an approved higher-memory computer; otherwise a documented sample stratified by week and class. Validation, calibration and test weeks stay complete.
+- Boosting rounds: the fixed 500 rounds of the reference configuration for the server model (Model A); the local model (Model E) is reduced separately, on validation weeks only.
+- Parity corpus: the proposed minimum counts per category are engineering coverage targets, not statistical standards.
+- Server access logs: persistent access logging that records IP addresses is disabled and only non-identifying operational data are kept; any upstream proxy or hosting logs that cannot be disabled are documented and brought to the supervisor for approval.
+
+The supervisor also advised that any reduction made during the project must be shown and justified in the FYP Part 2 report.
+
+**Also settled:** Objective 4 reduced to three upload rates and four strategies (supervisor's advice, 2 December 2026; [ADR 0005](docs/decisions/0005-reduced-objective-4.md)); a file that either extractor rejects is reported as UNSCANNED (Investigation Report, Section 2.3.2).
+
+**Still open** (decided when they arise):
+
+- Truncated files whose headers parse: analyse them, or report them as UNSCANNED (before E6).
+- Prevalence sensitivity analysis: report the fixed-rate results only, or add an analysis at lower malware prevalence (before the E7 results are reported).
+- Workflow if pre-release analysis is not possible: keep the user-selected workflow as the only workflow and describe the boundary that was tested (after E5).
+- Upload size limit: the server enforces a size limit before reading a request body; the value is not yet fixed (50 MB was used in the feasibility benchmark).
+- Any other change to the approved design is recorded with its reason and approved before it is applied.
 
 ## 11. Safe research practice
 

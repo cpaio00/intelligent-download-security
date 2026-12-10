@@ -123,4 +123,4 @@ What this means:
 
 ## 8. Decisions awaiting the supervisor
 
-See the [README](../README.md) (Section 10) and [ADR 0004](decisions/0004-training-size-and-memory.md).
+See the [README](../README.md) (Section 10) and [ADR 0004](decisions/0004-training-size-and-memory.md). The training-size decision was approved with changes on 8 December 2026 ([ADR 0004](decisions/0004-training-size-and-memory.md), [ADR 0006](decisions/0006-decisions-approved-8-december-2026.md)).
