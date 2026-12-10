@@ -2,6 +2,8 @@
 
 > **Status: initial implementation, tested only on synthetic data** (`tests/python`). Not yet run on EMBER2024.
 > Nothing in this folder produces results until it is run on the audited EMBER2024 split.
+>
+> **Not yet aligned with the reduced Objective 4** ([ADR 0005](../docs/decisions/0005-reduced-objective-4.md)). `evaluate` still uses upload budgets in 5% steps, Oracle Routing, a repetition stability test and the week-level block bootstrap of ADR 0003. The design now uses three upload rates (10%, 20%, 30%), four strategies, 1,000 random repetitions and the percentile rule of ADR 0005. The code will be updated in FYP Part 2 before any evaluation is run.
 
 Install: `python -m pip install -r requirements.txt` (plus `thrember` for vectorising).
 

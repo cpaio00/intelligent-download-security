@@ -1,7 +1,7 @@
 # 0004 — Training size under the 8 GB laptop limit
 
 - **Date:** 2026-11-24
-- **Status:** Proposed. **Awaiting supervisor approval.** Objective O2 is unchanged until approved.
+- **Status:** Accepted with changes. **Approved by the supervisor on 8 December 2026** (third supervision meeting); see *Approved decision* below. The proposal of 24 November 2026 is kept as a record.
 
 **Context.**
 - The development laptop has 8 GB RAM (Intel i7-6600U, 2 cores / 4 threads).
@@ -10,7 +10,16 @@
 - Weeks 1–40 hold an estimated 1.8 million PE rows. A synthetic cloud sweep suggests that training on all of them
   is unlikely to fit in memory (estimate; see [`../feasibility-audit.md`](../feasibility-audit.md)).
 
-**Proposed decision.**
+**Approved decision (8 December 2026).**
+1. Use the complete 40-week training partition (weeks 1–40) on the development laptop if the memory sweep on real data (experiment E4) shows that it fits within the safety margin.
+2. Otherwise, train on a higher-memory computer approved by the supervisor, with the same split and protocol.
+3. Only if that is not possible, train on the largest sample that stays within the margin, drawn from the training weeks only, stratified by week and class, with a recorded seed.
+4. The validation, calibration and test weeks are not subsampled in any case.
+5. Any reduction made during the project must be shown and justified in the FYP Part 2 report (supervisor's advice, 8 December 2026).
+
+The number of boosting rounds was approved at the same meeting ([ADR 0006](0006-decisions-approved-8-december-2026.md)); it replaces point 4 of the proposal below.
+
+**Proposed decision (24 November 2026).**
 1. Train with LightGBM's streamed `Sequence` interface from the memory-mapped `X_train.dat`, using
    `bin_construct_sample_cnt=20000`, `force_col_wise=true`, 2 threads and the reference categorical features
    `2,3,4,5,6,701,702`.

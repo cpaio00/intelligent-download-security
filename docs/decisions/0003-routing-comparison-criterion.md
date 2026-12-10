@@ -1,7 +1,7 @@
 # 0003 — Criterion for confidence vs random routing
 
 - **Date:** 2026-11-24
-- **Status:** Accepted (supervisor-approved); the stability tolerance is to be fixed before the test
+- **Status:** Superseded by [ADR 0005](0005-reduced-objective-4.md) (Objective 4 reduced on the supervisor's advice of 2 December 2026). Kept as a record of the earlier design.
 
 **Decision.**
 1. Random Routing escalates exactly the number of test files that Confidence Routing escalated, from the same test population, repeated with recorded seeds.
