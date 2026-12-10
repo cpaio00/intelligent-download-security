@@ -1,6 +1,6 @@
 # SentinelPE Testing and Evaluation Plan
 
-> **Status: proposed protocol.** No test here has been run on the project's implementation or on the development laptop. Exploratory feasibility checks run in a cloud workspace are recorded separately in [`feasibility-audit.md`](feasibility-audit.md) and do not complete any test below. Record environment, outputs, failures and evidence before marking a test complete.
+> **Status: proposed protocol.** No test here has been run on the project's implementation or on the development laptop. Exploratory feasibility checks run in a cloud workspace are recorded separately in [`feasibility-audit.md`](feasibility-audit.md) and do not complete any test below. Automated tests of the initial implementation exist ([`tests/README.md`](../tests/README.md)). They run on synthetic development models in headless Chromium, so they show that the workflow and failure handling behave as designed. They do not complete any test that requires the project's real models or Google Chrome on Windows. Record environment, outputs, failures and evidence before marking a test complete.
 
 ## 1. Evidence types
 
@@ -10,8 +10,8 @@ Each objective produces a different kind of evidence, and each supports only its
 |---|---|---|
 | O1 | Extraction parity between JavaScript and thrember | Anything about detection |
 | O2 | Detection on labelled EMBER2024 records | Browser correctness, except for groups that passed O1 |
-| O3 | Correct workflow, consent and failure handling | Detection performance |
-| O4 | Recall–upload trade-off, random and oracle comparisons, prototype latency | Performance outside the EMBER2024 test period or under real-world prevalence |
+| O3 | Correct workflow, consent and failure handling, and its response time | Detection performance |
+| O4 | Recall at upload rates of 10%, 20% and 30%, compared with random escalation of the same number of files | Performance outside the EMBER2024 test period or under real-world prevalence |
 
 ## 2. Chrome feasibility (benign files, disposable profile)
 
@@ -98,19 +98,20 @@ Any freeze, forced close or monitor stop is recorded as a result, not discarded.
 
 **Operating points:** 1% false-positive rate (primary), 0.1% (secondary; weekly reporting at 0.1% only if the audited benign counts make it meaningful). Thresholds meet the operating point on calibration weeks; the realised test false-positive rate is reported with Wilson intervals.
 
+**Upload rates:** 10%, 20% and 30% ([ADR 0005](decisions/0005-reduced-objective-4.md)). Each escalation band is fitted on the calibration weeks to contain that share of files; the upload rate reached on the test weeks is reported beside each target. An upload rate for which no band meets the false-positive limit on the calibration weeks is reported as infeasible, and the limit is not relaxed.
+
 **Strategies:**
 
-1. Always Local — local model at its operating-point threshold.
+1. Always Local — local model at its operating-point threshold *t\**.
 2. Always Server — server model at its operating-point threshold.
-3. Confidence Routing — for each budget in 5% steps, lower and upper thresholds chosen on calibration weeks to maximise recall with overall false-positive rate at or below the operating point.
-4. Random Routing — escalates exactly the same number of test files as Confidence Routing, uniformly at random from the same test population; other files decided locally. Repeated with recorded seeds; mean and 2.5th/97.5th percentiles reported.
-5. Oracle Routing — offline, non-deployable upper bound using true labels to escalate first the files the local model misclassifies and the server classifies correctly.
+3. Confidence Routing — for each upload rate, a band from *t<sub>L</sub>* to *t<sub>U</sub>* containing *t\** is fitted on the calibration weeks; the division of the band that maximises recall with the overall false-positive rate at or below the operating point is chosen. Files outside the band receive the Always Local verdict.
+4. Random Routing — escalates exactly the same number of test files as Confidence Routing, uniformly at random from the same test population; other files decided locally at *t\**. Repeated 1,000 times at each upload rate with recorded seeds; mean and 2.5th/97.5th percentiles of recall and false-positive rate reported.
 
-**Repetitions:** chosen before the test by a stability test on calibration-week scores (100, 200, 500, 1,000); the smallest number whose mean and percentiles change by less than a tolerance fixed in advance. The tolerance is recorded with the results.
+**Decision rule:** at a given upload rate, Confidence Routing is considered better than Random Routing only if its recall is above the 97.5th percentile of the Random Routing repetitions and its realised false-positive rate is no higher than their mean. The rule is applied once, after Gate G3.
 
-**Superiority criterion (supervisor-approved):** Confidence Routing is better than Random Routing at an upload count only if its recall is higher, its realised false-positive rate is no higher, and a 95% week-level block-bootstrap interval for the recall difference lies above zero. The block bootstrap resamples the 12 test weeks with replacement as whole weeks a fixed number of times; matching upload counts alone does not establish superiority.
+**Also reported:** offer rate, upload rate and byte share for each strategy and upload rate; per-week recall and false-positive rate for every strategy; for description only, the number of malicious test files whose local score lies below *t<sub>L</sub>* by no more than a margin fixed at Gate G3.
 
-**Also reported:** per-week recall and false-positive rate for every strategy; margin δ (SD of Always-Server weekly recall on validation weeks) and the answer to SQ2.
+The percentiles describe only the variation caused by random selection, not differences between weeks, so the results are evidence about the EMBER2024 test period, not a general significance test.
 
 ## 8. Server and failure injection (O3)
 
@@ -128,9 +129,9 @@ Any freeze, forced close or monitor stop is recorded as a result, not discarded.
 
 Completion: every defined failure state ends in UNSCANNED.
 
-## 9. Latency (O4)
+## 9. Latency (O3)
 
-Measure local inference, end-to-end analysis time and server round-trip latency in the prototype, with hardware and browser versions recorded. Reported as measurements, not targets.
+Measured in the prototype as part of experiment E6, on the development laptop with benign files: local extraction, local inference, server processing, network (round trip minus server processing time) and end-to-end time, reported separately for files decided locally and for escalated files. For escalated files the test harness gives consent automatically, so the user's decision time is not measured. The configuration of every measurement is recorded. Reported as measurements, not targets.
 
 ## 10. Reproducibility and hygiene
 

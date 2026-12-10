@@ -1,6 +1,8 @@
 # SentinelPE Proposed System Architecture
 
 > **Status: design proposal, not implemented.** The components and data flows below are the planned design. Nothing here is claimed to work until code and test evidence exist.
+>
+> The submitted Investigation Report (9 December 2026) is the reference design. This note routes on the predicted probability *s*; the report routes on the local model's raw score *z*. Because *s* is the sigmoid of *z*, the two give the same order of files, and the thresholds are fitted on whichever value is used.
 
 ## 1. Purpose
 
@@ -45,6 +47,7 @@ Thresholds are fitted on the calibration weeks and then kept fixed. Because Plat
 ### 2.5 Server (FastAPI)
 
 - Accepts a file only after consent for that file; authenticates requests; enforces size limits; checks the PE signature; parses in a resource- and time-limited process; never executes uploads; deletes temporary files after analysis; does not log file contents.
+- Logs only non-identifying operational data (request status, model version and processing time), never file contents or IP addresses. Persistent web-server access logging that records IP addresses is disabled where the deployment permits; any upstream proxy or hosting logs that cannot be disabled are documented and brought to the supervisor for approval (approved on 8 December 2026; [ADR 0006](decisions/0006-decisions-approved-8-december-2026.md)).
 - Classifies with a full-feature LightGBM model. Features come from the same pinned thrember version used to vectorise EMBER2024, so the server needs no parity test.
 - Oversized uploads are refused from the declared `Content-Length`. The client may then see a connection reset rather than a 413 reply, and both must lead to UNSCANNED.
 - Returns verdict, model version, SHAP attributions (LightGBM feature contributions) and the SHA-256 digest of the analysed bytes.
